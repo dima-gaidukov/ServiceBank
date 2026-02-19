@@ -1,0 +1,23 @@
+package com.example.servicebank.command;
+
+
+
+public interface OperationCommand {
+    void execute();
+
+    ConsoleOperationType getOperationType();
+
+    enum ConsoleOperationType {
+
+        USER_CREATE,
+        SHOW_ALL_USERS,
+        ACCOUNT_CREATE,
+        ACCOUNT_DEPOSIT,
+        ACCOUNT_WITHDRAW,
+        ACCOUNT_TRANSFER,
+        ACCOUNT_CLOSE,
+        EXIT
+
+    }
+
+}
