@@ -39,7 +39,7 @@ public class showAllUsersCommand implements OperationCommand{
                     }
                 }
             }
-        }catch (RuntimeException e){
+        }catch (Exception e){
             System.out.println("ℹ️ " + e.getMessage());
         }
     }

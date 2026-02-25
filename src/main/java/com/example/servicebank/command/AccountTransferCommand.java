@@ -2,19 +2,18 @@ package com.example.servicebank.command;
 
 import com.example.servicebank.service.AccountService;
 import org.springframework.stereotype.Component;
-
 import java.math.BigDecimal;
 import java.util.Scanner;
-
 
 @Component
 public class AccountTransferCommand implements OperationCommand{
 
     private final AccountService accountService;
-    private final Scanner scanner = new Scanner(System.in);
+    private final Scanner scanner;
 
-    public AccountTransferCommand(AccountService accountService) {
+    public AccountTransferCommand(AccountService accountService, Scanner scanner) {
         this.accountService = accountService;
+        this.scanner = scanner;
     }
 
     @Override
@@ -33,7 +32,7 @@ public class AccountTransferCommand implements OperationCommand{
 
         }catch (NumberFormatException e){
             System.out.println("Ошибка: неверный формат числа");
-        }catch (IllegalArgumentException | IllegalStateException e ){
+        }catch (Exception e ){
             System.out.println("Ошибка: " + e.getMessage());
         }
 

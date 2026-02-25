@@ -1,16 +1,12 @@
 package com.example.servicebank.service;
 
-import com.example.servicebank.config.AccountProperties;
 import com.example.servicebank.model.Account;
 import com.example.servicebank.model.User;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
-import org.springframework.stereotype.Service;
 
-import java.math.BigDecimal;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -19,15 +15,15 @@ import java.util.Map;
 public class UserService {
 
 
-    private final Map<Integer,User> usersMap =  new HashMap<>();
+    private final Map<Integer, User> usersMap;
 
     private int idCounter = 1;
 
     private final AccountService accountService;
 
-
     @Autowired
-    public UserService(AccountService accountService) {
+    public UserService(@Qualifier("userStorage") Map<Integer, User> userStorage, AccountService accountService) {
+        this.usersMap = userStorage;
         this.accountService = accountService;
     }
 

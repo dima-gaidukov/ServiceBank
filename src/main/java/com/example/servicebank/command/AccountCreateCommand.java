@@ -1,6 +1,5 @@
 package com.example.servicebank.command;
 
-import com.example.servicebank.model.Account;
 import com.example.servicebank.model.User;
 import com.example.servicebank.service.AccountService;
 import com.example.servicebank.service.UserService;
@@ -15,11 +14,12 @@ public class AccountCreateCommand implements OperationCommand{
     private final UserService userService;
     private final AccountService accountService;
 
-    private final Scanner scanner = new Scanner(System.in);
+    private final Scanner scanner ;
 
-    public AccountCreateCommand(UserService userService, AccountService accountService) {
+    public AccountCreateCommand(UserService userService, AccountService accountService, Scanner scanner) {
         this.userService = userService;
         this.accountService = accountService;
+        this.scanner = scanner;
     }
 
 
@@ -35,7 +35,7 @@ public class AccountCreateCommand implements OperationCommand{
             for (User user : userService.showAllUsers()) {
                 if (user.getId() == userId) {
                     user.getAccountList().add(accountService.createAccount(userId));
-                    System.out.println("Счет успешно создан! ID счета: ");
+                    System.out.println("Счет успешно создан! ID счета: " +  user.getId());
                     flag = true;
                     break;
                 }

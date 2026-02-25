@@ -3,12 +3,9 @@ package com.example.servicebank.service;
 import com.example.servicebank.config.AccountProperties;
 import com.example.servicebank.model.Account;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
-
-import javax.security.auth.login.AccountNotFoundException;
 import java.math.BigDecimal;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -18,13 +15,14 @@ public class AccountService {
 
     private final AccountProperties accountProperties;
 
-    private final Map<Integer, Account> accountsMap = new HashMap<>();
+    private final Map<Integer, Account> accountsMap;
 
     private int accountCounter = 1;
 
     @Autowired
-    public AccountService(AccountProperties accountProperties) {
+    public AccountService(AccountProperties accountProperties,@Qualifier("accountStorage") Map<Integer, Account> accountStorage) {
         this.accountProperties = accountProperties;
+        this.accountsMap = accountStorage;
     }
 
 
@@ -65,13 +63,7 @@ public class AccountService {
 
         System.out.println("Счёт " + accountId + " пополнен на " + amount + ". Новый баланс: " + newBalance);
 
-//        if (account.isClosed()) {
-//            throw new IllegalStateException("Счёт закрыт");
-//        }
-
         return account;
-
-
 
     }
 
@@ -145,8 +137,6 @@ public class AccountService {
         System.out.println("  Отправитель: счёт " + accFrom + ", списано: " + amount);
         System.out.println("  Получатель: счёт " + accTo + ", зачислено: " + amountReceived);
 
-
-
     }
 
     public void closeAccount(int accountId){
@@ -170,7 +160,6 @@ public class AccountService {
             throw new IllegalStateException("Нельзя закрыть единственный счёт пользователя");
 
         }
-
 
         Account targetAccount = userAccount.stream()
                 .filter(account -> account.getId() != accountId)

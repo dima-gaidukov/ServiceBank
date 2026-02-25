@@ -1,7 +1,6 @@
 package com.example.servicebank.console;
 
 import com.example.servicebank.command.OperationCommand;
-import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 import java.util.HashMap;
 import java.util.List;
@@ -10,18 +9,14 @@ import java.util.Scanner;
 
 
 @Component
-public class ConsoleListener implements CommandLineRunner {
-    @Override
-    public void run(String... args) throws Exception {
+public class ConsoleListener  {
 
-        start();
-    }
-
-    private final Scanner scanner = new Scanner(System.in);
+    private final Scanner scanner;
 
     private final Map<OperationCommand.ConsoleOperationType, OperationCommand> commandsMap;
 
-    public ConsoleListener(List<OperationCommand> commands) {
+    public ConsoleListener(List<OperationCommand> commands,Scanner scanner) {
+        this.scanner = scanner;
         this.commandsMap = new HashMap<>();
         commands.forEach(command -> commandsMap.put(command.getOperationType(), command));
     }
@@ -39,11 +34,6 @@ public class ConsoleListener implements CommandLineRunner {
 
             OperationCommand.ConsoleOperationType operationType = getOperationByInput(input);
 
-            if (operationType == OperationCommand.ConsoleOperationType.EXIT) {
-                System.out.println("Выход из системы");
-                scanner.close();
-                System.exit(0);
-            }
 
             if (operationType != null && commandsMap.containsKey(operationType)) {
                 commandsMap.get(operationType).execute();
@@ -58,6 +48,7 @@ public class ConsoleListener implements CommandLineRunner {
         int i = 1;
         for (OperationCommand.ConsoleOperationType type : OperationCommand.ConsoleOperationType.values()) {
             System.out.println(i++ + ". " + type.name().replace("_", " "));
+
         }
         System.out.println("=============");
     }

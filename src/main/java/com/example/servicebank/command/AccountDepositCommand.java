@@ -11,12 +11,13 @@ import java.util.Scanner;
 public class AccountDepositCommand implements OperationCommand{
 
 
-    private final Scanner scanner = new Scanner(System.in);
+    private final Scanner scanner;
     private final AccountService accountService;
 
-    public AccountDepositCommand(AccountService accountService) {
+    public AccountDepositCommand(AccountService accountService, Scanner scanner) {
 
         this.accountService = accountService;
+        this.scanner = scanner;
     }
 
 
@@ -38,7 +39,7 @@ public class AccountDepositCommand implements OperationCommand{
 
         }catch (NumberFormatException e){
             System.out.println("Ошибка: неверный формат числа");
-        }catch (IllegalArgumentException | IllegalStateException e ){
+        }catch (Exception e ){
             System.out.println("Ошибка: " + e.getMessage());
         }
 

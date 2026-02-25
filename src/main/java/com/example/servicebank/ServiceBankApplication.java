@@ -1,18 +1,22 @@
 package com.example.servicebank;
 
+import com.example.servicebank.config.AppConfig;
 import com.example.servicebank.console.ConsoleListener;
-import com.example.servicebank.service.AccountService;
-import com.example.servicebank.service.UserService;
-import org.springframework.boot.SpringApplication;
-import org.springframework.boot.autoconfigure.SpringBootApplication;
-import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 
-@SpringBootApplication
+
 public class ServiceBankApplication {
 
     public static void main(String[] args) {
 
-        SpringApplication.run(ServiceBankApplication.class, args);
+        AnnotationConfigApplicationContext context =
+                new AnnotationConfigApplicationContext(AppConfig.class);
+
+
+        ConsoleListener consoleListener = context.getBean(ConsoleListener.class);
+        consoleListener.start();
+
+
 
     }
 

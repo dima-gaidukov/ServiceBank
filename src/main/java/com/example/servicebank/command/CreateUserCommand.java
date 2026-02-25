@@ -1,11 +1,9 @@
 package com.example.servicebank.command;
 
-
 import com.example.servicebank.model.Account;
 import com.example.servicebank.model.User;
 import com.example.servicebank.service.UserService;
 import org.springframework.stereotype.Component;
-
 import java.util.List;
 import java.util.Scanner;
 
@@ -14,10 +12,12 @@ public class CreateUserCommand implements OperationCommand {
 
     private final UserService userService;
 
-    private final Scanner scanner = new Scanner(System.in);
+    private final Scanner scanner;
 
-    public CreateUserCommand(UserService userService) {
+    public CreateUserCommand(UserService userService, Scanner scanner) {
+
         this.userService = userService;
+        this.scanner = scanner;
     }
 
 

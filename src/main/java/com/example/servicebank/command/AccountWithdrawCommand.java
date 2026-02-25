@@ -3,7 +3,6 @@ package com.example.servicebank.command;
 import com.example.servicebank.model.Account;
 import com.example.servicebank.service.AccountService;
 import org.springframework.stereotype.Component;
-
 import java.math.BigDecimal;
 import java.util.Scanner;
 
@@ -11,11 +10,13 @@ import java.util.Scanner;
 @Component
 public class AccountWithdrawCommand implements OperationCommand{
 
-    private final Scanner scanner = new Scanner(System.in);
+    private final Scanner scanner;
     private final AccountService accountService;
 
-    public AccountWithdrawCommand(AccountService accountService) {
+    public AccountWithdrawCommand(AccountService accountService, Scanner scanner) {
+
         this.accountService = accountService;
+        this.scanner = scanner;
     }
 
 
@@ -38,7 +39,7 @@ public class AccountWithdrawCommand implements OperationCommand{
 
         }catch (NumberFormatException e){
             System.out.println("Ошибка: неверный формат числа");
-        }catch (IllegalArgumentException | IllegalStateException e ){
+        }catch (Exception e ){
             System.out.println("Ошибка: " + e.getMessage());
         }
 
