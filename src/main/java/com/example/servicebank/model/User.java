@@ -1,21 +1,33 @@
 package com.example.servicebank.model;
 
+import jakarta.persistence.*;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
+
+@Entity
+@Table(name = "users")
 public class User {
 
-    private final int id;
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private int id;
 
-    private final String login;
+    @Column(name = "user_login", unique = true, nullable = false)
+    private String login;
 
-    private final List<Account> accountList;
 
-    public User(int id, String login) {
-        this.id = id;
+    @OneToMany(mappedBy = "user", fetch = FetchType.EAGER)
+    private List<Account> accountList =  new ArrayList<>();
+
+
+    public User(String login) {
         this.login = login;
-        this.accountList = new ArrayList<>();
+    }
+
+    public User() {
     }
 
     public void  addAccount(Account account) {

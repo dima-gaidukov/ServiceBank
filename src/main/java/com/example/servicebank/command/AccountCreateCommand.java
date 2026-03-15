@@ -1,5 +1,6 @@
 package com.example.servicebank.command;
 
+import com.example.servicebank.model.Account;
 import com.example.servicebank.model.User;
 import com.example.servicebank.service.AccountService;
 import com.example.servicebank.service.UserService;
@@ -31,10 +32,13 @@ public class AccountCreateCommand implements OperationCommand{
             System.out.println("Введите ID пользователя:");
             int userId = Integer.parseInt(scanner.nextLine());
 
+
+
             boolean flag = false;
             for (User user : userService.showAllUsers()) {
                 if (user.getId() == userId) {
-                    user.getAccountList().add(accountService.createAccount(userId));
+                    Account newAccount = accountService.createAccount(user);
+                    user.getAccountList().add(newAccount);
                     System.out.println("Счет успешно создан! ID счета: " +  user.getId());
                     flag = true;
                     break;

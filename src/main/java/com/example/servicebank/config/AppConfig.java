@@ -33,5 +33,4 @@ public class AppConfig {
         return new Scanner(System.in);
     }
 
-
 }

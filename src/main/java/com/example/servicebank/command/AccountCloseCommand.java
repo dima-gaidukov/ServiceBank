@@ -34,9 +34,6 @@ public class AccountCloseCommand implements OperationCommand{
             System.out.println("Ошибка: " + e.getMessage());
         }
 
-
-
-
     }
 
     @Override

@@ -1,186 +1,309 @@
 package com.example.servicebank.service;
 
 import com.example.servicebank.config.AccountProperties;
+import com.example.servicebank.config.TransactionHelper;
 import com.example.servicebank.model.Account;
+import com.example.servicebank.model.User;
+import jakarta.persistence.Query;
+import org.hibernate.LockMode;
+import org.hibernate.Session;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
+
+import javax.security.auth.login.AccountNotFoundException;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 @Component
 public class AccountService {
 
     private final AccountProperties accountProperties;
+    private final TransactionHelper transactionHelper;
 
-    private final Map<Integer, Account> accountsMap;
-
-    private int accountCounter = 1;
 
     @Autowired
-    public AccountService(AccountProperties accountProperties,@Qualifier("accountStorage") Map<Integer, Account> accountStorage) {
+    public AccountService(AccountProperties accountProperties,TransactionHelper transactionHelper) {
         this.accountProperties = accountProperties;
-        this.accountsMap = accountStorage;
+        this.transactionHelper = transactionHelper;
+    }
+
+        //при создание юзера
+    public Account createAccountWithSession(User user,Session session) {
+        Account account = new Account(user,accountProperties.getDefaultAmount());
+        session.persist(account);
+        return  account;
     }
 
 
-    public Account findAccountById(int accountId) {
+            //Отдельный акк
+    public Account createAccount(User user) {
 
-        Account accId = accountsMap.get(accountId);
-        if(accId == null){
-            throw new IllegalArgumentException("Счёт с ID " + accountId + " не найден");
+        return transactionHelper.executeTransaction(session -> {
+            Account account = new Account(user,accountProperties.getDefaultAmount());
+            session.persist(account);
+            return account;
+        });
 
-        }
-
-        return accId;
     }
 
-    public Account createAccount(int userId){
+    public Optional<Account> findAccountById(int id ) {
 
-        int accountId = accountCounter++;
-        Account account = new Account(accountId, userId,accountProperties.getDefaultAmount());
-        accountsMap.put(accountId,account);
-        return account;
+        return transactionHelper.executeTransaction(session -> {
 
+            Account account = session.get(Account.class,id);
+            return Optional.ofNullable(account);
+
+        });
     }
 
     public Account deposit(int accountId, BigDecimal amount) {
+
+        if(amount == null){
+            throw new IllegalArgumentException("Сумма не может быть null");
+        }
 
         if(amount.compareTo(BigDecimal.ZERO)<=0){
             throw new IllegalArgumentException("Сумма пополнения должна быть положительной");
         }
 
-        Account account = accountsMap.get(accountId);
+        return transactionHelper.executeTransaction(session -> {
+            Account account = session.get(Account.class,accountId);
 
-        if(account==null){
-            throw new IllegalArgumentException("Счёт с ID " + accountId + " не найден");
-        }
+            if(account==null){
+                throw new IllegalArgumentException("Счёт с ID " + accountId + " не найден");
+            }
 
-        BigDecimal newBalance = account.getAmountMoney().add(amount);
-        account.setAmountMoney(newBalance);
+            BigDecimal currentBalance = account.getAmountMoney();
+            if(currentBalance == null){
+                currentBalance = BigDecimal.ZERO;
+                account.setAmountMoney(currentBalance);
+            }
 
-        System.out.println("Счёт " + accountId + " пополнен на " + amount + ". Новый баланс: " + newBalance);
+            BigDecimal newBalance = currentBalance.add(amount);
+            account.setAmountMoney(newBalance);
+            System.out.println("Счёт ID: " + accountId + ", Пользователь: "
+                    + account.getUser().getId() + ", Пополнение: "
+                    + account.getAmountMoney() + ", Новый баланс: " + newBalance);
+            return  account;
 
-        return account;
+        });
 
     }
 
     public Account withdraw(int accountId, BigDecimal amount){
 
+        if(amount == null){
+            throw new IllegalArgumentException("Сумма не может быть null");
+        }
+
         if(amount.compareTo(BigDecimal.ZERO)<=0){
             throw new IllegalArgumentException("Сумма снятия должны быть положительной");
         }
+        return transactionHelper.executeTransaction(session -> {
 
-        Account account = accountsMap.get(accountId);
+            Query query = session.createQuery(
+                    "UPDATE Account a " +
+                            "SET a.amountMoney = a.amountMoney - :amount " +
+                            "WHERE a.id = :id " +
+                            "AND a.amountMoney >= :amount"
+            );
+            query.setParameter("amount",amount);
+            query.setParameter("id",accountId);
 
-        if(account==null){
-            throw new IllegalArgumentException("Счёт с ID " + accountId + " не найден");
-        }
+            int updateRows = query.executeUpdate();
+            if(updateRows == 0){
+                Account account = session.get(Account.class,accountId);
 
-        BigDecimal currentBalance = account.getAmountMoney();
+                if(account==null){
+                    throw new IllegalArgumentException("Счёт с ID " + accountId + " не найден");
+                }
+                BigDecimal currentBalance = account.getAmountMoney() != null
+                        ?account.getAmountMoney()
+                        : BigDecimal.ZERO;
 
-        if(currentBalance.compareTo(amount)<0){
-            throw new IllegalArgumentException("Недостаточно средств на счёте. Текущий баланс: " + currentBalance);
-        }
+                if(currentBalance.compareTo(amount)<0){
+                    throw new IllegalArgumentException("Недостаточно средств на счёте. Текущий баланс: " + currentBalance);
+                }
 
-        BigDecimal newBalance = currentBalance.subtract(amount);
+                throw new RuntimeException("Не удалось выполнить операцию снятия");
 
-        account.setAmountMoney(newBalance);
+            }
 
-        System.out.println("Счёт " + accountId + " пополнен на " + amount + ". Новый баланс: " + newBalance);
+            Account updateAccount = session.get(Account.class,accountId);
+            System.out.println("Счёт " + accountId + " снято " + amount +
+                    ". Новый баланс: " + updateAccount.getAmountMoney());
 
-        return account;
-
+            return updateAccount;
+        });
     }
 
     public void transferMoney(int fromAccount, int toAccount, BigDecimal amount){
 
-        if(amount.compareTo(BigDecimal.ZERO) <= 0){
-            throw new IllegalArgumentException("Сумма перевода должна быть положительной");
+        if(amount == null){
+            throw new IllegalArgumentException("Сумма не может быть null");
         }
 
-        Account accFrom = findAccountById(fromAccount);
+        if(amount.compareTo(BigDecimal.ZERO)<=0){
+            throw new IllegalArgumentException("Сумма снятия должны быть положительной");
+        }
 
-        Account accTo = findAccountById(toAccount);
-
-        if (accFrom.getId() == accTo.getId()){
+        if (fromAccount == toAccount) {
             throw new IllegalArgumentException("Нельзя перевести средства на тот же счёт отправителя.");
         }
 
-        if(accFrom.isClosed() || accTo.isClosed()){
-            throw new IllegalStateException("Счёт-отправитель закрыт");
-        }
+        transactionHelper.executeTransaction(session -> {
 
-        if(accFrom.getAmountMoney().compareTo(amount) < 0){
-            throw new IllegalArgumentException("Недостаточно средств на счёте-отправителе");
-        }
+            Account from = session.get(Account.class,fromAccount, LockMode.PESSIMISTIC_WRITE);
+            Account to = session.get(Account.class,toAccount, LockMode.PESSIMISTIC_WRITE);
 
+            if (from == null) {
+                throw new IllegalArgumentException("Счёт-отправитель с ID " + fromAccount + " не найден");
+            }
+            if (to == null) {
+                throw new IllegalArgumentException("Счёт-получатель с ID " + toAccount + " не найден");
+            }
 
-        double commission = accountProperties.getTransferCommission();
+            if (from.isClosed()) {
+                throw new IllegalStateException("Счёт-отправитель закрыт");
+            }
+            if (to.isClosed()) {
+                throw new IllegalStateException("Счёт-получатель закрыт");
+            }
 
-        BigDecimal amountReceived = amount;
+            BigDecimal fromBalance = from.getAmountMoney() != null
+                    ? from.getAmountMoney()
+                    : BigDecimal.ZERO;
 
-        if(accFrom.getUserId() != accTo.getUserId()){
-            amountReceived = amount.subtract(BigDecimal.valueOf(commission));
-        }
+            if(fromBalance.compareTo(amount) < 0){
+                throw new IllegalArgumentException("Недостаточно средств на счёте-отправителе");
+            }
 
-        BigDecimal newBalance = accFrom.getAmountMoney().subtract(amount);
-        accFrom.setAmountMoney(newBalance);
+            double commission = accountProperties.getTransferCommission();
 
-        BigDecimal newToBalance = accTo.getAmountMoney().add(amountReceived);
-        accTo.setAmountMoney(newToBalance);
+            BigDecimal amountReceived = amount;
 
+            if(from.getUser().getId() != to.getUser().getId()){
+                amountReceived = amount.subtract(BigDecimal.valueOf(commission));
 
-        System.out.println("Перевод выполнен:");
-        System.out.println("  Отправитель: счёт " + accFrom + ", списано: " + amount);
-        System.out.println("  Получатель: счёт " + accTo + ", зачислено: " + amountReceived);
+                if(amountReceived.compareTo(BigDecimal.ZERO)<=0){
+                    throw new IllegalArgumentException(
+                            "Сумма перевода после комиссии должна быть положительной"
+                    );
+                }
+            }
+
+            Query debitQuery = session.createQuery(
+                    "UPDATE Account a " +
+                            "SET a.amountMoney = a.amountMoney - :amount " +
+                            "WHERE a.id = :id " +
+                            "AND a.amountMoney >= :amount"
+            );
+            debitQuery.setParameter("amount",amount);
+            debitQuery.setParameter("id",fromAccount);
+
+            int debitRows = debitQuery.executeUpdate();
+            if(debitRows == 0){
+                throw new RuntimeException("Не удалось списать средства");
+            }
+
+            Query creditQuery = session.createQuery(
+                    "UPDATE Account a " +
+                            "SET a.amountMoney = COALESCE(a.amountMoney, 0) + :amount " +
+                            "WHERE a.id = :id"
+            );
+            creditQuery.setParameter("amount",amountReceived);
+            creditQuery.setParameter("id",toAccount);
+
+            int  creditRows = creditQuery.executeUpdate();
+            if(creditRows == 0){
+                throw new RuntimeException("Не удалось зачислить средства");
+            }
+
+            System.out.println("Перевод выполнен:");
+            System.out.println("  Отправитель: счёт ID " + fromAccount +
+                    " (пользователь ID " + from.getUser().getId() + ")" +
+                    ", списано: " + amount);
+            System.out.println("  Получатель: счёт ID " + toAccount +
+                    " (пользователь ID " + to.getUser().getId() + ")" +
+                    ", зачислено: " + amountReceived);
+            if (from.getUser().getId() != to.getUser().getId()) {
+                System.out.println("  Удержана комиссия: " + commission);
+            }
+
+        });
 
     }
 
-    public void closeAccount(int accountId){
+    public void closeAccount(int accountId) {
+        transactionHelper.executeTransaction(session -> {
 
-        Account accountToClose = accountsMap.get(accountId);
+            Account accountToClose = session.get(Account.class, accountId, LockMode.PESSIMISTIC_WRITE);
 
-        if(accountToClose==null ){
-            throw new IllegalArgumentException("Счёт с ID " + accountId + " не найден");
-        }
-        if(accountToClose.isClosed()){
-            throw new IllegalStateException("Счёт с ID " + accountId + " уже закрыт");
-        }
+            if (accountToClose == null) {
+                throw new IllegalArgumentException("Счёт с ID " + accountId + " не найден");
+            }
 
-        int userId = accountToClose.getUserId();
+            if (accountToClose.isClosed()) {
+                throw new IllegalStateException("Счёт с ID " + accountId + " уже закрыт");
+            }
 
-        List<Account> userAccount = accountsMap.values().stream()
-                .filter(account -> account.getUserId() == userId && !account.isClosed())
-                .collect(Collectors.toList());
+            int userId = accountToClose.getUser().getId();
 
-        if(userAccount.size() <=1  ){
-            throw new IllegalStateException("Нельзя закрыть единственный счёт пользователя");
+            Query openAccountsQuery = session.createQuery(
+                    "FROM Account a WHERE a.user.id = :userId AND a.closed = false",
+                    Account.class
+            );
+            openAccountsQuery.setParameter("userId", userId);
+            List<Account> userOpenAccounts = openAccountsQuery.getResultList();
 
-        }
+            if (userOpenAccounts.size() <= 1) {
+                throw new IllegalStateException("Нельзя закрыть единственный открытый счёт пользователя");
+            }
 
-        Account targetAccount = userAccount.stream()
-                .filter(account -> account.getId() != accountId)
-                .findFirst()
-                .orElseThrow(() -> new IllegalStateException("Не найден счёт для перевода средств"));
+            Account targetAccount = userOpenAccounts.stream()
+                    .filter(account -> account.getId() != accountId)
+                    .findFirst()
+                    .orElseThrow(() -> new IllegalStateException("Не найден счёт для перевода средств"));
 
-        BigDecimal balanceToTransfer = accountToClose.getAmountMoney();
-        if(balanceToTransfer.compareTo(BigDecimal.ZERO) > 0){
-            accountToClose.setAmountMoney(BigDecimal.ZERO);
-            BigDecimal newTargetBalance = targetAccount.getAmountMoney().add(balanceToTransfer);
-            targetAccount.setAmountMoney(newTargetBalance);
+            BigDecimal balanceToTransfer = accountToClose.getAmountMoney() != null
+                    ? accountToClose.getAmountMoney()
+                    : BigDecimal.ZERO;
 
-            System.out.println("Средства в размере " + balanceToTransfer +
-                    " переведены со счёта " + accountId +
-                    " на счёт " + targetAccount.getId());
+            if (balanceToTransfer.compareTo(BigDecimal.ZERO) > 0) {
 
-        }
+                Query zeroBalanceQuery = session.createQuery(
+                        "UPDATE Account a SET a.amountMoney = 0 WHERE a.id = :accountId"
+                );
+                zeroBalanceQuery.setParameter("accountId", accountId);
+                zeroBalanceQuery.executeUpdate();
 
-        accountToClose.setClosed(true);
-        System.out.println("Счёт " + accountId + " успешно закрыт");
+                Query transferQuery = session.createQuery(
+                        "UPDATE Account a " +
+                                "SET a.amountMoney = COALESCE(a.amountMoney, 0) + :amount " +
+                                "WHERE a.id = :targetId"
+                );
+                transferQuery.setParameter("amount", balanceToTransfer);
+                transferQuery.setParameter("targetId", targetAccount.getId());
+                transferQuery.executeUpdate();
 
+                System.out.println("Средства в размере " + balanceToTransfer +
+                        " переведены со счёта " + accountId +
+                        " на счёт " + targetAccount.getId());
+            }
+
+            Query closeQuery = session.createQuery(
+                    "UPDATE Account a SET a.closed = true WHERE a.id = :accountId"
+            );
+            closeQuery.setParameter("accountId", accountId);
+            closeQuery.executeUpdate();
+
+            System.out.println("Счёт " + accountId + " успешно закрыт");
+
+            return null;
+        });
     }
-
 }

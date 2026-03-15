@@ -1,11 +1,15 @@
 package com.example.servicebank.service;
 
+import com.example.servicebank.config.AccountProperties;
+import com.example.servicebank.config.TransactionHelper;
 import com.example.servicebank.model.Account;
 import com.example.servicebank.model.User;
+import org.postgresql.core.NativeQuery;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
+import javax.management.Query;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -14,45 +18,55 @@ import java.util.Map;
 @Component
 public class UserService {
 
-
-    private final Map<Integer, User> usersMap;
-
-    private int idCounter = 1;
+    private final TransactionHelper transactionHelper;
 
     private final AccountService accountService;
 
     @Autowired
-    public UserService(@Qualifier("userStorage") Map<Integer, User> userStorage, AccountService accountService) {
-        this.usersMap = userStorage;
+    public UserService(TransactionHelper transactionHelper, AccountService accountService) {
+        this.transactionHelper = transactionHelper;
         this.accountService = accountService;
     }
 
-
     public User createUser(String login) {
 
-        for(User user : usersMap.values()){
-            if(login.equals(user.getLogin())){
-                throw new RuntimeException("Пользователь " + login + " Уже существует");
+        return transactionHelper.executeTransaction(session -> {
+            String hql = "FROM User WHERE login = :login";
+            List<User> existingUsers = session.createQuery(hql, User.class)
+                    .setParameter("login", login)
+                    .getResultList();
+            if(!existingUsers.isEmpty()){
+                throw new UserAlreadyExistsException("Пользователь " + login + " Уже существует");
             }
-        }
 
-        int userId = idCounter++;
-        User user = new User(userId,login);
-        Account account = accountService.createAccount(userId);
-        user.addAccount(account);
-        usersMap.put(userId,user);
-        return user;
+            User user = new User(login);
+            session.persist(user);
 
+            Account account = accountService.createAccountWithSession(user,session);
+            user.addAccount(account);
+            return user;
+
+        });
 
     }
 
 
-    public List<User> showAllUsers() {
-        if(usersMap.isEmpty()){
-            throw new RuntimeException("Пользователей еще нет!");
-        }
-        return new ArrayList<>(usersMap.values());
+    public  List<User> showAllUsers() {
 
+        return transactionHelper.executeTransaction(session -> {
+            String hql = "FROM User";
+            return session.createQuery(hql, User.class)
+                    .getResultList();
+        });
+    }
+
+
+
+                                    //спец искл для обработки
+    public static class UserAlreadyExistsException extends RuntimeException{
+        public UserAlreadyExistsException(String message) {
+            super(message);
+        }
     }
 
 }

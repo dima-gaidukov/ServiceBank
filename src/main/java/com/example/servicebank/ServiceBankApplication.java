@@ -2,6 +2,7 @@ package com.example.servicebank;
 
 import com.example.servicebank.config.AppConfig;
 import com.example.servicebank.console.ConsoleListener;
+import org.hibernate.SessionFactory;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 
 
@@ -14,6 +15,8 @@ public class ServiceBankApplication {
 
 
         ConsoleListener consoleListener = context.getBean(ConsoleListener.class);
+        SessionFactory sessionFactory = context.getBean(SessionFactory.class);
+
         consoleListener.start();
 
 
